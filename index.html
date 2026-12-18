@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OFUSCADOR DARK 🔒</title>
+<style>
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; padding: 0; }
+
+body {
+  background: #0f0f17;
+  color: #eee;
+  font-family: "JetBrains Mono", monospace;
+  padding: 20px;
+  display: flex;
+  justify-content: center;
+}
+
+.container { width:100%; max-width:980px; display:flex; flex-direction:column; align-items:center; }
+
+h2 { margin:0 0 8px 0; font-size:22px; }
+
+p { margin:4px 0 18px 0; color:#ccc; font-size:14px; }
+
+.controls { width:100%; display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:12px; }
+
+select, input, button { background:#222; color:#0f0; border:1px solid #555; border-radius:6px; padding:8px 12px; font-family:inherit; font-size:14px; }
+
+button:hover { background:#333; cursor:pointer; }
+
+textarea#inputCode { width:100%; height:300px; background:#181828; color:#0f0; border:1px solid #333; border-radius:8px; padding:12px; font-family:"JetBrains Mono", monospace; font-size:14px; resize: vertical; line-height:1.25; overflow:auto; }
+
+.editor-area { width:100%; display:grid; grid-template-columns:1fr 1fr; gap:16px; align-items:start; }
+
+.side-panel { display:flex; flex-direction:column; gap:10px; }
+
+.output { background:#111; color:#0ff; width:100%; padding:12px; border-radius:8px; font-size:13px; text-align:left; white-space:pre-wrap; word-wrap:break-word; max-height:520px; overflow:auto; border:1px solid #222; }
+
+.actions { width:100%; display:flex; gap:8px; justify-content:flex-end; margin-top:12px; flex-wrap:wrap; }
+
+@media (max-width:760px) {
+  body { padding:18px; }
+  h2 { font-size:20px; }
+  p { font-size:15px; margin-bottom:10px; }
+  .editor-area { grid-template-columns:1fr; gap:12px; }
+  textarea#inputCode { height:420px; font-size:16px; padding:14px; }
+  .output { font-size:15px; max-height:520px; }
+  select, input, button { width:100%; text-align:left; }
+  .actions { justify-content:center; }
+  .controls > * { flex:1 1 auto; }
+}
+
+button:focus, select:focus, input:focus, textarea:focus { outline:2px dashed #0f0; outline-offset:3px; }
+
+.file-label { display:inline-block; background:#222; color:#0f0; border:1px solid #555; padding:8px 12px; border-radius:6px; font-size:14px; cursor:pointer; }
+
+.small-btn { padding:6px 10px; font-size:13px; border-radius:6px; background:#222; color:#0f0; border:1px solid #555; }
+
+.small-btn:hover { background:#333; }
+
+.link-output { color:#ff0; word-break:break-all; }
+
+.revealed-link { color:#9f9; word-break:break-all; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h2>💀 OFUSCADOR DARK 🔒</h2>
+  <p>Ofusca códigos <b>Python</b> (.py), <b>HTML</b> (.html) o enlaces online — ahora con botón para <b>revelar</b> el enlace real a partir del ofuscado.</p>
+  <div class="controls">
+    <select id="mode">
+      <option value="python">Python (.py)</option>
+      <option value="html">HTML (.html)</option>
+      <option value="link">Enlace Online</option>
+    </select>
+    <div style="position:relative;">
+      <label class="file-label" for="fileInput">Elegir archivo</label>
+      <input type="file" id="fileInput" accept=".py,.html,.txt">
+    </div>
+    <button onclick="loadFile()">Cargar</button>
+  </div>
+  <div class="editor-area">
+    <div style="display:flex;flex-direction:column;gap:12px;">
+      <textarea id="inputCode" placeholder="Pega tu código o enlace aquí..."></textarea>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <label>Clave Personal: </label>
+        <input type="text" id="xorKey" value="MiClaveSecreta123" placeholder="Tu clave secreta..." style="width:165px;">
+        <button class="small-btn" onclick="generate()">Generar Ofuscado</button>
+        <button class="small-btn" onclick="copyOutput()">Copiar</button>
+        <button class="small-btn" onclick="download()">Descargar</button>
+      </div>
+      <!-- Área de Enlace: ofuscar y revelar -->
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="linkInput" placeholder="Pega el enlace para ofuscar..." style="flex:1;">
+          <button class="small-btn" onclick="obfuscateLink()">Ofuscar Enlace</button>
+        </div>
+        <pre id="linkOutput" class="output link-output" style="margin-top:0;color:#ff0;"></pre>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <input type="text" id="obfInput" placeholder="Pega aquí el texto ofuscado para revelar (XOR+Base64)..." style="flex:1;">
+          <button class="small-btn" onclick="revealLink()">Revelar Enlace</button>
+        </div>
+        <div class="output" id="revealOutput" style="margin-top:0;">
+          <div id="revealedText" class="revealed-link">Ningún enlace revelado aún.</div>
+          <div style="margin-top:8px; display:flex; gap:8px;">
+            <button class="small-btn" onclick="copyRevealed()">Copiar enlace revelado</button>
+            <button class="small-btn" onclick="openRevealed()" title="Abrir enlace revelado (nueva pestaña)">Abrir enlace</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="side-panel">
+      <label style="color:#ccc;font-size:13px;margin-bottom:4px;">Salida (ofuscado):</label>
+      <pre id="output" class="output" aria-live="polite" role="status"></pre>
+      <div style="font-size:12px;color:#999;margin-top:6px;">
+        Consejo: usa cualquier palabra, frase o número como clave personal. El algoritmo optimizado por bloques garantiza ejecución instantánea sin ralentizar tus archivos.
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+let finalCode = "";
+let lastRevealed = ""; // guarda el enlace revelado actual
+
+/* Cargar archivo al textarea */
+function loadFile(){
+  const file = document.getElementById("fileInput").files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = e => document.getElementById("inputCode").value = e.target.result;
+  reader.readAsText(file, "UTF-8");
+}
+
+/* Derivar bytes de clave personal (soporta texto personalizado o número 1-255 compatible) */
+function getKeyBytes(rawKey){
+  const keyStr = String(rawKey).trim();
+  if(!keyStr) return null;
+  if(/^\d+$/.test(keyStr)){
+    const num = parseInt(keyStr, 10);
+    if(num >= 1 && num <= 255) return new Uint8Array([num]);
+  }
+  const baseBytes = new TextEncoder().encode(keyStr);
+  const derived = new Uint8Array(baseBytes.length);
+  let acc = 0x5A;
+  for(let i = 0; i < baseBytes.length; i++){
+    acc = (acc ^ baseBytes[i] ^ ((i * 31) & 0xFF)) & 0xFF;
+    derived[i] = acc || 1;
+  }
+  return derived;
+}
+
+/* Codificador optimizado: string -> UTF-8 bytes -> XOR Polialfabético -> Base64 por bloques (sin lentitud) */
+function xorAndBase64Encode(str, keyBytes){
+  const encoder = new TextEncoder();
+  const bytes = encoder.encode(str);
+  const xored = new Uint8Array(bytes.length);
+  const kLen = keyBytes.length;
+  for(let i = 0; i < bytes.length; i++){
+    xored[i] = bytes[i] ^ keyBytes[i % kLen] ^ (i & 0xFF);
+  }
+  // Procesamiento en bloques de 32KB para evitar lentitud en memoria con archivos grandes
+  const CHUNK_SIZE = 0x8000;
+  const chunks = [];
+  for(let i = 0; i < xored.length; i += CHUNK_SIZE){
+    chunks.push(String.fromCharCode.apply(null, xored.subarray(i, i + CHUNK_SIZE)));
+  }
+  return btoa(chunks.join(""));
+}
+
+/* Decodificador optimizado: Base64 -> XOR inverso -> UTF-8 string */
+function base64AndXorDecodeToString(b64, keyBytes){
+  const binary = atob(b64);
+  const len = binary.length;
+  const bytes = new Uint8Array(len);
+  const kLen = keyBytes.length;
+  for(let i = 0; i < len; i++){
+    bytes[i] = binary.charCodeAt(i) ^ keyBytes[i % kLen] ^ (i & 0xFF);
+  }
+  const decoder = new TextDecoder();
+  return decoder.decode(bytes);
+}
+
+/* Generación del código ofuscado (Python / HTML / Enlace) */
+function generate(){
+  const code = document.getElementById("inputCode").value.trim();
+  const mode = document.getElementById("mode").value;
+  const keyBytes = getKeyBytes(document.getElementById("xorKey").value);
+
+  if(!keyBytes){ alert("¡Clave inválida! Escribe una clave personal o un número."); return; }
+  if(!code){ alert("¡Pega o carga algún código primero!"); return; }
+
+  const encoded = xorAndBase64Encode(code, keyBytes);
+  const keyArrayStr = JSON.stringify(Array.from(keyBytes));
+
+  if(mode === "python"){
+    // Usa memoria preasignada bytearray en lugar de listas lentas para ejecución instantánea
+    finalCode = `import base64
+_d = bytearray(base64.b64decode("${encoded}"))
+_k = bytes(${keyArrayStr})
+_kl = len(_k)
+for _i in range(len(_d)):
+    _d[_i] ^= _k[_i % _kl] ^ (_i & 0xFF)
+try:
+    exec(_d.decode('utf-8'))
+except UnicodeDecodeError:
+    exec(_d.decode('latin-1'))
+`;
+  } else if(mode === "html"){
+    // Usa buffers tipados rápidos en una sola pasada sin bloquear el navegador
+    finalCode = `<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Ofuscado</title></head>
+<body>
+<script>
+(function(){
+  const binary = atob("${encoded}");
+  const key = new Uint8Array(${keyArrayStr});
+  const kLen = key.length, len = binary.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = binary.charCodeAt(i) ^ key[i % kLen] ^ (i & 255);
+  const result = new TextDecoder().decode(bytes);
+  document.open();
+  document.write(result);
+  document.close();
+})();
+<\/script>
+</body>
+</html>`;
+  } else if(mode === "link"){
+    finalCode = encoded; // solo el texto ofuscado
+  }
+  document.getElementById("output").textContent = finalCode.trim();
+}
+
+/* Copiar salida principal */
+async function copyOutput(){
+  if(!finalCode){ alert("Genera un código primero."); return; }
+  try { await navigator.clipboard.writeText(finalCode); alert("¡Código copiado!"); }
+  catch { alert("No fue posible copiar automáticamente. Copia manualmente."); }
+}
+
+/* Descargar archivo */
+function download(){
+  if(!finalCode){ alert("Genera un código primero."); return; }
+  const mode = document.getElementById("mode").value;
+  const ext = mode === "python" ? "py" : mode === "html" ? "html" : "txt";
+  const mime = mode === "python" ? "text/x-python;charset=utf-8" : mode === "html" ? "text/html;charset=utf-8" : "text/plain;charset=utf-8";
+  const blob = new Blob([finalCode], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "ofuscado." + ext;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/* Ofuscar enlace (genera XOR+Base64) */
+function obfuscateLink(){
+  const url = document.getElementById("linkInput").value.trim();
+  const output = document.getElementById("linkOutput");
+  const keyBytes = getKeyBytes(document.getElementById("xorKey").value);
+
+  if(!url){ alert("¡Pega el enlace para ofuscar!"); return; }
+  if(!keyBytes){ alert("¡Clave inválida! Escribe una clave personal."); return; }
+  try {
+    const encoded = xorAndBase64Encode(url, keyBytes);
+    output.textContent = "Enlace ofuscado (XOR+Base64): " + encoded;
+    // rellena automáticamente el campo de reversión para facilitar pruebas
+    document.getElementById("obfInput").value = encoded;
+  } catch (e) {
+    console.error(e);
+    output.textContent = "Error al ofuscar el enlace.";
+  }
+}
+
+/* Revelar/desofuscar el enlace real a partir del texto ofuscado */
+function revealLink(){
+  const obf = document.getElementById("obfInput").value.trim();
+  const keyBytes = getKeyBytes(document.getElementById("xorKey").value);
+  const revealedEl = document.getElementById("revealedText");
+
+  if(!obf){ alert("¡Pega el texto ofuscado para revelar!"); return; }
+  if(!keyBytes){ alert("¡Clave inválida! Escribe tu clave personal."); return; }
+  try {
+    // Intenta decodificar base64 y aplicar XOR inverso
+    const decoded = base64AndXorDecodeToString(obf, keyBytes);
+    lastRevealed = decoded;
+    // muestra como enlace clicable
+    revealedEl.innerHTML = `<a href="${escapeHtmlAttr(decoded)}" target="_blank" rel="noopener noreferrer">${escapeHtml(decoded)}</a>`;
+  } catch (err) {
+    console.error(err);
+    lastRevealed = "";
+    revealedEl.textContent = "Error: cadena inválida o clave incorrecta.";
+  }
+}
+
+/* Copiar enlace revelado */
+async function copyRevealed(){
+  if(!lastRevealed){ alert("Ningún enlace revelado para copiar."); return; }
+  try { await navigator.clipboard.writeText(lastRevealed); alert("¡Enlace revelado copiado!"); }
+  catch { alert("No fue posible copiar automáticamente. Copia manualmente."); }
+}
+
+/* Abrir enlace revelado en nueva pestaña */
+function openRevealed(){
+  if(!lastRevealed){ alert("Ningún enlace revelado para abrir."); return; }
+  try { window.open(lastRevealed, "_blank", "noopener"); }
+  catch { alert("No fue posible abrir el enlace."); }
+}
+
+/* Funciones utilitarias para escapar HTML en la salida */
+function escapeHtml(str){
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function escapeHtmlAttr(str){
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+</script>
+</body>
+</html>
